@@ -872,7 +872,6 @@ const whitebitMapper: SubscriptionMapper = {
 
 export const subscriptionsMappers: Record<Exchange, SubscriptionMapper> = {
   bingx: bingxMapper,
-  'bingx-futures': bingxMapper,
   backpack: backpackMapper,
   bitmex: bitmexMapper,
   coinbase: coinbaseMaper,
