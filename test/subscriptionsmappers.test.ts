@@ -3,6 +3,23 @@ import { subscriptionsMappers } from '../src/ws/subscriptionsmappers.ts'
 import { assert } from './assertions.ts'
 
 describe('subscriptions mappers', () => {
+  test('maps bingx native subscriptions without changing symbol or channel identity', () => {
+    const mapper = subscriptionsMappers.bingx
+    const date = new Date('2026-11-25')
+    const channels = ['incrDepth', 'trade', 'bookTicker', 'ticker']
+    const symbols = ['BTC-USDT', 'WAFLLES-OLD-USDT']
+    for (const symbol of symbols) {
+      for (const channel of channels) {
+        const message = { id: '1', reqType: 'sub', dataType: `${symbol}@${channel}` }
+        assert.equal(mapper.canHandle(message, date), true)
+        assert.deepEqual(mapper.map(message, date), [{ channel, symbols: [symbol] }])
+        assert.equal(mapper.canHandle({ ...message, reqType: 'unsub' }, date), false)
+      }
+    }
+    assert.equal(mapper.canHandle({ code: 0, id: '1', msg: 'SUCCESS' }, date), false)
+    assert.equal(mapper.canHandle({ code: 0, dataType: 'BTC-USDT@trade', data: {} }, date), false)
+  })
+
   test('maps Backpack public subscriptions and preserves dotted market symbols and stock tickers', () => {
     const mapper = subscriptionsMappers.backpack
     const date = new Date('2026-11-03')
