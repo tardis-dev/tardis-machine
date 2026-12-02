@@ -77,7 +77,7 @@
   "dependencies": {
     "debug": "^4.4.3",
     "tardis-dev": "^18.14.0",
-    "ws": "^8.21.3"
+    "ws": "^8.23.0"
   },
   "bundleDependencies": true,
   "devDependencies": {
