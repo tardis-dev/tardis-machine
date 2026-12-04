@@ -773,7 +773,7 @@ const hyperliquidMapper: SubscriptionMapper = {
     return [
       {
         channel: isFastBook ? 'fastBook' : subscription.type,
-        symbols: [subscription.coin]
+        symbols: [subscription.type === 'l2' ? subscription.c : subscription.coin]
       }
     ]
   }
