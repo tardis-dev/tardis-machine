@@ -231,6 +231,17 @@ describe('subscriptions mappers', () => {
     ])
   })
 
+  test('maps Hyperliquid l2 subscriptions using c as the coin', () => {
+    const mapper = subscriptionsMappers.hyperliquid
+    const date = new Date('2026-12-14T00:00:00Z')
+
+    for (const coin of ['BTC', '@107', 'xyz:NVDA']) {
+      const message = { method: 'subscribe', subscription: { type: 'l2', c: coin } }
+      assert.equal(mapper.canHandle(message, date), true)
+      assert.deepEqual(mapper.map(message, date), [{ channel: 'l2', symbols: [coin] }])
+    }
+  })
+
   test('maps MEXC spot subscriptions', () => {
     const mapper = subscriptionsMappers.mexc
     const date = new Date()
