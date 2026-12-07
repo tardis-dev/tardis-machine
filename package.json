@@ -76,8 +76,8 @@
   "license": "MPL-2.0",
   "dependencies": {
     "debug": "^4.4.3",
-    "tardis-dev": "^18.14.0",
-    "ws": "^8.23.0"
+    "tardis-dev": "^19.0.0",
+    "ws": "^8.23.1"
   },
   "bundleDependencies": true,
   "devDependencies": {
