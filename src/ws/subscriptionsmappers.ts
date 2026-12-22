@@ -431,7 +431,9 @@ const deltaMapper: SubscriptionMapper = {
       return {
         channel: channel.name,
         symbols:
-          channel.symbols !== undefined && channel.name === 'mark_price' ? channel.symbols.map((s: any) => `MARK:${s}`) : channel.symbols
+          channel.symbols !== undefined && channel.name === 'mark_price'
+            ? channel.symbols.map((s: string) => (s.startsWith('MARK:') ? s : `MARK:${s}`))
+            : channel.symbols
       }
     })
   }
