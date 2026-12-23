@@ -64,6 +64,11 @@ export async function streamNormalizedWS(ws: MachineWebSocket, query: string) {
     const filterByDataType = constructDataTypeFilter(options)
     messages = messagesIterables.length === 1 ? messagesIterables[0] : combine(...messagesIterables)
 
+    // A quiet exchange may not send another message for a long time, so do not wait for one to notice that the client left.
+    ws.onclose = () => {
+      messages?.return?.().catch((error) => debug('WebSocket /ws-stream-normalized cleanup error: %o', error))
+    }
+
     for await (const message of messages) {
       if (ws.closed) {
         return

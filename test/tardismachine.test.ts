@@ -1,6 +1,8 @@
+import { once } from 'node:events'
 import net from 'node:net'
 import { after, before, describe, test } from 'node:test'
 import { EXCHANGES, type FilterForExchange, getExchangeDetails } from 'tardis-dev'
+import { WebSocketServer } from 'ws'
 import type { TardisMachine as TardisMachineType } from '../dist/index.js'
 import { assert, snapshot } from './assertions.ts'
 
@@ -537,6 +539,27 @@ describe('tardis-machine', { concurrency: true }, () => {
       const health = (await healthCheckResponse.json()) as { status: string }
       assert.equal(healthCheckResponse.status, 200)
       assert.equal(health.status, 'Healthy')
+    })
+
+    test('closes the exchange connection when the client leaves a silent stream', { timeout: 5000 }, async () => {
+      const exchange = new WebSocketServer({ port: 0 })
+      await once(exchange, 'listening')
+      process.env.WSS_URL_OKEX_SPREADS = `ws://localhost:${(exchange.address() as net.AddressInfo).port}`
+
+      try {
+        const options = { exchange: 'okex-spreads', symbols: ['BTC-USDT_BTC-USDT-SWAP'], dataTypes: ['trade'], timeoutIntervalMS: 0 }
+        const client = new WebSocket(`ws://localhost:${port + 1}/ws-stream-normalized?options=${serializeOptions(options)}`)
+        const signal = AbortSignal.timeout(3000)
+        const [exchangeConnection] = await once(exchange, 'connection', { signal })
+        const exchangeConnectionClosed = once(exchangeConnection, 'close', { signal })
+
+        client.close()
+        await exchangeConnectionClosed
+      } finally {
+        delete process.env.WSS_URL_OKEX_SPREADS
+        for (const connection of exchange.clients) connection.terminate()
+        exchange.close()
+      }
     })
 
     test(
