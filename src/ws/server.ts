@@ -12,6 +12,7 @@ const EMPTY_BUFFER = Buffer.alloc(0)
 export type MachineWebSocket = {
   readonly closed: boolean
   onmessage?: (message: Buffer) => void
+  onclose?: () => void
   send(message: string | ArrayBuffer | Buffer): boolean
   getBufferedAmount(): number
   drain(timeoutMs?: number): Promise<boolean>
@@ -99,6 +100,7 @@ export class MachineWebSocketServer {
 
 class MachineWebSocketConnection implements MachineWebSocket {
   public onmessage: ((message: Buffer) => void) | undefined
+  public onclose: (() => void) | undefined
   private receivedHeartbeat = true
   private readonly drainWaiters = new Set<() => void>()
 
@@ -117,6 +119,7 @@ class MachineWebSocketConnection implements MachineWebSocket {
     socket.on('close', () => {
       this.resolveDrainWaiters()
       this.remove()
+      this.onclose?.()
     })
   }
 
