@@ -9,6 +9,12 @@ const MAX_BACKPRESSURE_WAIT_MS = 135_000
 export async function streamNormalizedWS(ws: MachineWebSocket, query: string) {
   let messages: AsyncIterableIterator<any> | undefined
 
+  // A quiet exchange may not send another message for a long time, so do not wait for one to stop the stream.
+  const closeMessages = () => {
+    messages?.return?.().catch((error) => debug('WebSocket /ws-stream-normalized cleanup error: %o', error))
+  }
+  ws.onclose = closeMessages
+
   try {
     const startTimestamp = new Date().getTime()
     const parsedQuery = decode(query)
@@ -18,21 +24,17 @@ export async function streamNormalizedWS(ws: MachineWebSocket, query: string) {
     debug('WebSocket /ws-stream-normalized started, options: %o', streamNormalizedOptions)
 
     const options = Array.isArray(streamNormalizedOptions) ? streamNormalizedOptions : [streamNormalizedOptions]
-    let subSequentErrorsCount: { [key in Exchange]?: number } = {}
+    const subSequentErrorsCount: { [key in Exchange]?: number } = {}
 
     const messagesIterables = options.map((option) => {
       // let's map from provided options to options and normalizers that needs to be added for dataTypes provided in options
       const messages = streamNormalized(
         {
           ...option,
-          withDisconnectMessages: true,
           onError: (error) => {
             const exchange = option.exchange as Exchange
-            if (subSequentErrorsCount[exchange] === undefined) {
-              subSequentErrorsCount[exchange] = 0
-            }
-
-            subSequentErrorsCount[exchange]!++
+            const errorsCount = (subSequentErrorsCount[exchange] ?? 0) + 1
+            subSequentErrorsCount[exchange] = errorsCount
 
             if (option.withErrorMessages && !ws.closed) {
               ws.send(
@@ -41,12 +43,17 @@ export async function streamNormalizedWS(ws: MachineWebSocket, query: string) {
                   exchange,
                   localTimestamp: new Date(),
                   details: error.message,
-                  subSequentErrorsCount: subSequentErrorsCount[exchange]
+                  subSequentErrorsCount: errorsCount
                 })
               )
             }
 
             debug('WebSocket /ws-stream-normalized %s WS connection error: %o', exchange, error)
+
+            if (errorsCount >= 50) {
+              ws.end(1011, `Too many subsequent errors when connecting to  ${exchange} WS API`)
+              closeMessages()
+            }
           }
         },
         ...getNormalizers(option.dataTypes)
@@ -64,20 +71,8 @@ export async function streamNormalizedWS(ws: MachineWebSocket, query: string) {
     const filterByDataType = constructDataTypeFilter(options)
     messages = messagesIterables.length === 1 ? messagesIterables[0] : combine(...messagesIterables)
 
-    // A quiet exchange may not send another message for a long time, so do not wait for one to notice that the client left.
-    ws.onclose = () => {
-      messages?.return?.().catch((error) => debug('WebSocket /ws-stream-normalized cleanup error: %o', error))
-    }
-
     for await (const message of messages) {
       if (ws.closed) {
-        return
-      }
-
-      const exchange = message.exchange as Exchange
-
-      if (subSequentErrorsCount[exchange] !== undefined && subSequentErrorsCount[exchange]! >= 50) {
-        ws.end(1011, `Too many subsequent errors when connecting to  ${exchange} WS API`)
         return
       }
 
@@ -105,7 +100,7 @@ export async function streamNormalizedWS(ws: MachineWebSocket, query: string) {
       ws.send(JSON.stringify(message))
 
       if (message.type !== 'disconnect') {
-        subSequentErrorsCount[exchange] = 0
+        subSequentErrorsCount[message.exchange as Exchange] = 0
       }
     }
 

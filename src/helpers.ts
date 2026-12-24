@@ -84,10 +84,9 @@ export function constructDataTypeFilter(options: (ReplayNormalizedOptionsWithDat
     return prev
   }, {} as any)
 
-  const returnDisconnectMessages = options.some((o) => o.withDisconnectMessages)
-
   return (message: NormalizedData | Disconnect) => {
-    if (message.type === 'disconnect' && returnDisconnectMessages) {
+    // disconnect messages are produced only for options that request them
+    if (message.type === 'disconnect') {
       return true
     }
 

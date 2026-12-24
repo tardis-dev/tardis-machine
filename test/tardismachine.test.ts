@@ -562,6 +562,40 @@ describe('tardis-machine', { concurrency: true }, () => {
       }
     })
 
+    test('continues a trade bar after the exchange connection restarts', { timeout: 5000 }, async () => {
+      const exchange = new WebSocketServer({ port: 0 })
+      await once(exchange, 'listening')
+      process.env.WSS_URL_COINBASE = `ws://localhost:${(exchange.address() as net.AddressInfo).port}`
+
+      let tradeId = 0
+      exchange.on('connection', (connection) => {
+        connection.once('message', () => {
+          tradeId++
+          const time = new Date().toISOString()
+          connection.send(
+            JSON.stringify({ type: 'match', trade_id: tradeId, product_id: 'BTC-USD', price: '100', size: '1', time, side: 'buy' })
+          )
+          if (tradeId === 1) connection.close()
+        })
+      })
+
+      try {
+        const options = { exchange: 'coinbase', symbols: ['BTC-USD'], dataTypes: ['trade_bar_2ticks'] }
+        const client = new WebSocket(`ws://localhost:${port + 1}/ws-stream-normalized?options=${serializeOptions(options)}`)
+        const signal = AbortSignal.timeout(4000)
+        const [event] = await once(client, 'message', { signal })
+        const exchangeConnectionsClosed = Promise.all([...exchange.clients].map((connection) => once(connection, 'close', { signal })))
+        client.close()
+        await exchangeConnectionsClosed
+
+        assert.equal(JSON.parse(event.data).trades, 2)
+      } finally {
+        delete process.env.WSS_URL_COINBASE
+        for (const connection of exchange.clients) connection.terminate()
+        exchange.close()
+      }
+    })
+
     test(
       'streams normalized real-time messages for each supported exchange as single consolidated stream',
       { timeout: 1000 * 60 * 4, skip: process.env.RUN_LIVE_TESTS !== '1' },
