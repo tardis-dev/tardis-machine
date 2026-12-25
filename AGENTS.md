@@ -10,7 +10,7 @@ Use the Node.js version from `.nvmrc` and its bundled npm.
 npm run build          # tsc
 npm test               # build + type-check tests + node:test
 npm run test:update-snapshots
-npm run check-format   # prettier check
+npm run check-format   # oxfmt check
 ```
 
 The default suite uses five-minute raw and one-minute normalized historical replays. Keep complete raw WebSocket snapshots because they are regression coverage for the public replay protocol. Set `RUN_LIVE_TESTS=1` to include upstream authorization and broad real-time exchange diagnostics.
@@ -21,7 +21,7 @@ The default suite uses five-minute raw and one-minute normalized historical repl
 - Preserve backpressure handling in WebSocket paths
 - Maintain mapper correctness in `src/ws/subscriptionsmappers.ts`
 - Avoid heavy synchronous logic on request paths
-- Run the repo formatter/check-format before handoff and before staging, committing, or opening a PR. Do not run Prettier after every edit by default.
+- Run the repo formatter/check-format (`oxfmt`) before handoff and before staging, committing, or opening a PR. Do not run `oxfmt` after every edit by default.
 
 ## Validation
 
