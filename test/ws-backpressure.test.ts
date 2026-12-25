@@ -18,6 +18,19 @@ async function getFreePort() {
   return port
 }
 
+async function listenOnFreePort(server: MachineWebSocketServer) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const port = await getFreePort()
+    try {
+      await server.listen(port)
+      return port
+    } catch (error: any) {
+      if (error?.code !== 'EADDRINUSE') throw error
+    }
+  }
+  throw new Error('Could not bind MachineWebSocketServer to a free port')
+}
+
 function waitForStart(ws: MachineWebSocket) {
   return new Promise<void>((resolve) => {
     ws.onmessage = () => {
@@ -51,7 +64,6 @@ async function saturateUntilParked(ws: MachineWebSocket, payload: Buffer, parkMs
 
 describe('WebSocket backpressure', () => {
   test('pauses on TCP backpressure and delivers all messages in order once the client resumes', { timeout: 15_000 }, async () => {
-    const port = await getFreePort()
     const chunk = 'x'.repeat(64 * 1024)
     const totalMessages = 320 // 20 MiB > Linux/macOS loopback TCP send + receive buffers
     let backpressureWaits = 0
@@ -91,7 +103,7 @@ describe('WebSocket backpressure', () => {
       }
     })
 
-    await server.listen(port)
+    const port = await listenOnFreePort(server)
 
     try {
       const receivedIndices: number[] = []
@@ -132,7 +144,6 @@ describe('WebSocket backpressure', () => {
   })
 
   test('unblocks drain promptly when the client disconnects abruptly mid-backpressure', { timeout: 15_000 }, async () => {
-    const port = await getFreePort()
     const payload = Buffer.alloc(64 * 1024, 0x61)
 
     const parked = Promise.withResolvers<void>()
@@ -146,7 +157,7 @@ describe('WebSocket backpressure', () => {
       }
     })
 
-    await server.listen(port)
+    const port = await listenOnFreePort(server)
 
     try {
       const client = new WebSocket(`ws://localhost:${port}/disconnect`)
@@ -176,7 +187,6 @@ describe('WebSocket backpressure', () => {
   })
 
   test('unblocks drain immediately when the server closes a backpressured socket with end()', { timeout: 15_000 }, async () => {
-    const port = await getFreePort()
     const payload = Buffer.alloc(64 * 1024, 0x64)
 
     let serverSocket: MachineWebSocket | undefined
@@ -192,7 +202,7 @@ describe('WebSocket backpressure', () => {
       }
     })
 
-    await server.listen(port)
+    const port = await listenOnFreePort(server)
 
     try {
       const client = new WebSocket(`ws://localhost:${port}/server-end`)
@@ -234,7 +244,6 @@ describe('WebSocket backpressure', () => {
   })
 
   test('times out drain(timeoutMs) on a stalled client without closing prematurely', { timeout: 15_000 }, async () => {
-    const port = await getFreePort()
     const payload = Buffer.alloc(64 * 1024, 0x62)
 
     let timedOutWhileOpen = false
@@ -259,7 +268,7 @@ describe('WebSocket backpressure', () => {
       }
     })
 
-    await server.listen(port)
+    const port = await listenOnFreePort(server)
 
     try {
       const closed = await new Promise<{ code: number; reason: string }>((resolve, reject) => {
@@ -286,7 +295,6 @@ describe('WebSocket backpressure', () => {
   })
 
   test('closes with 1008 when bufferedAmount exceeds MAX_BACKPRESSURE_BYTES', { timeout: 15_000 }, async () => {
-    const port = await getFreePort()
     const payload = Buffer.alloc(512 * 1024, 0x63)
     const maxChunks = 64 // 32 MiB ceiling so a regression fails fast instead of spinning forever
 
@@ -311,7 +319,7 @@ describe('WebSocket backpressure', () => {
       }
     })
 
-    await server.listen(port)
+    const port = await listenOnFreePort(server)
 
     try {
       const closed = await new Promise<{ code: number; reason: string }>((resolve, reject) => {
