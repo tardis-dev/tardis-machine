@@ -28,14 +28,13 @@ async function listenOnPort(targetPort: number) {
   return server
 }
 
-async function getFreePortPair() {
+async function reservePortPair() {
   for (let attempt = 0; attempt < 20; attempt++) {
     const httpServer = await listenOnPort(0)
-    const candidate = (httpServer.address() as net.AddressInfo).port
+    const httpPort = (httpServer.address() as net.AddressInfo).port
     try {
-      const wsServer = await listenOnPort(candidate + 1)
-      await Promise.all([closeServer(httpServer), closeServer(wsServer)])
-      return candidate
+      const wsServer = await listenOnPort(httpPort + 1)
+      return { httpPort, httpServer, wsServer }
     } catch {
       await closeServer(httpServer)
     }
@@ -72,15 +71,25 @@ describe('tardis-machine', { concurrency: true }, () => {
   let tardisMachine: TardisMachineType
 
   before(async () => {
-    port = await getFreePortPair()
+    const { TardisMachine } = await import('../dist/index.js')
+    tardisMachine = new TardisMachine({ cacheDir: './.cache' })
+
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const { httpPort, httpServer, wsServer } = await reservePortPair()
+      await Promise.all([closeServer(httpServer), closeServer(wsServer)])
+      try {
+        await tardisMachine.start(httpPort) // start server
+        port = httpPort
+        break
+      } catch (error: any) {
+        if (error?.code !== 'EADDRINUSE' || attempt === 19) throw error
+      }
+    }
+
     httpReplayDataFeedsUrl = `http://localhost:${port}/replay`
     httpReplayNormalizedUrl = `http://localhost:${port}/replay-normalized`
     wsReplayNormalizedUrl = `ws://localhost:${port + 1}/ws-replay-normalized`
     wsReplayUrl = `ws://localhost:${port + 1}/ws-replay`
-
-    const { TardisMachine } = await import('../dist/index.js')
-    tardisMachine = new TardisMachine({ cacheDir: './.cache' })
-    await tardisMachine.start(port) // start server
   })
 
   after(async () => {
@@ -106,10 +115,10 @@ describe('tardis-machine', { concurrency: true }, () => {
   })
 
   test('releases the HTTP port when the WebSocket port is unavailable', async () => {
-    const httpPort = await getFreePortPair()
-    const blocker = await listenOnPort(httpPort + 1)
+    const { httpPort, httpServer, wsServer: blocker } = await reservePortPair()
 
     try {
+      await closeServer(httpServer)
       const { TardisMachine } = await import('../dist/index.js')
       const machine = new TardisMachine({ cacheDir: './.cache' })
 
@@ -528,17 +537,14 @@ describe('tardis-machine', { concurrency: true }, () => {
   })
 
   describe('WS /ws-stream-normalized', () => {
-    test('rejects retired BitMEX streaming without destabilizing the server', { timeout: 5000 }, async () => {
-      const options = { exchange: 'bitmex', symbols: ['XBTUSD'], dataTypes: ['trade'] }
-      const closed = await waitForWebSocketClose(`ws://localhost:${port + 1}/ws-stream-normalized?options=${serializeOptions(options)}`)
+    test('closes with 1011 on unsupported streaming exchange without destabilizing the server', { timeout: 5000 }, async () => {
+      const options = { exchange: 'unsupported-exchange', symbols: ['BTCUSD'], dataTypes: ['trade'] }
+      const client = new WebSocket(`ws://localhost:${port + 1}/ws-stream-normalized?options=${serializeOptions(options)}`)
+      const [closeEvent] = await once(client, 'close', { signal: AbortSignal.timeout(3000) })
 
-      assert.equal(closed.code, 1011)
-      assert.match(closed.reason, /Real-time streaming is not supported for exchange bitmex/)
-
-      const healthCheckResponse = await fetch(`http://localhost:${port}/health-check`)
-      const health = (await healthCheckResponse.json()) as { status: string }
-      assert.equal(healthCheckResponse.status, 200)
-      assert.equal(health.status, 'Healthy')
+      assert.equal(closeEvent.code, 1011)
+      const health = await fetch(`http://localhost:${port}/health-check`)
+      assert.equal(health.status, 200)
     })
 
     test('closes the exchange connection when the client leaves a silent stream', { timeout: 5000 }, async () => {

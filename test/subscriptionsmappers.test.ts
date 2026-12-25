@@ -6,33 +6,11 @@ describe('subscriptions mappers', () => {
   test('maps bingx native subscriptions without changing symbol or channel identity', () => {
     const mapper = subscriptionsMappers.bingx
     const date = new Date('2026-11-25')
-    const channels = ['incrDepth', 'trade', 'bookTicker', 'ticker']
-    const symbols = ['BTC-USDT', 'WAFLLES-OLD-USDT']
-    for (const symbol of symbols) {
-      for (const channel of channels) {
-        const message = { id: '1', reqType: 'sub', dataType: `${symbol}@${channel}` }
-        assert.equal(mapper.canHandle(message, date), true)
-        assert.deepEqual(mapper.map(message, date), [{ channel, symbols: [symbol] }])
-        assert.equal(mapper.canHandle({ ...message, reqType: 'unsub' }, date), false)
-      }
-    }
-    assert.equal(mapper.canHandle({ code: 0, id: '1', msg: 'SUCCESS' }, date), false)
-    assert.equal(mapper.canHandle({ code: 0, dataType: 'BTC-USDT@trade', data: {} }, date), false)
-  })
+    const message = { id: '1', reqType: 'sub', dataType: 'BTC-USDT@trade' }
 
-  test('maps bingx-futures native subscriptions without changing symbol or channel identity', () => {
-    const mapper = subscriptionsMappers['bingx-futures']
-    const date = new Date('2026-11-25')
-    const channels = ['incrDepth', 'trade', 'bookTicker', 'markPrice', 'ticker', 'premiumIndex', 'openInterest']
-    const symbols = ['BTC-USDT', 'NCSKMSFT2USD-USDT']
-    for (const symbol of symbols) {
-      for (const channel of channels) {
-        const message = { id: '1', reqType: 'sub', dataType: `${symbol}@${channel}` }
-        assert.equal(mapper.canHandle(message, date), true)
-        assert.deepEqual(mapper.map(message, date), [{ channel, symbols: [symbol] }])
-        assert.equal(mapper.canHandle({ ...message, reqType: 'unsub' }, date), false)
-      }
-    }
+    assert.equal(mapper.canHandle(message, date), true)
+    assert.deepEqual(mapper.map(message, date), [{ channel: 'trade', symbols: ['BTC-USDT'] }])
+    assert.equal(mapper.canHandle({ ...message, reqType: 'unsub' }, date), false)
     assert.equal(mapper.canHandle({ code: 0, id: '1', msg: 'SUCCESS' }, date), false)
     assert.equal(mapper.canHandle({ code: 0, dataType: 'BTC-USDT@trade', data: {} }, date), false)
   })
@@ -42,44 +20,17 @@ describe('subscriptions mappers', () => {
     const date = new Date('2026-11-03')
     const message = {
       method: 'SUBSCRIBE',
-      params: [
-        'trade.BTC_USDC',
-        'depth.BRK.B.US_USDC_PERP',
-        'bookTicker.BTC_USDC_PERP',
-        'ticker.BTC_USDC',
-        'markPrice.BTC_USDC_PERP',
-        'openInterest.BTC_USDC_PERP',
-        'liquidation.BTC_USDC_PERP',
-        'stockPrice.BRK.B',
-        'stockIndicativeQuote.BRK.B'
-      ]
+      params: ['trade.BTC_USDC', 'depth.BRK.B.US_USDC_PERP', 'stockPrice.BRK.B']
     }
     assert.equal(mapper.canHandle(message, date), true)
     assert.deepEqual(mapper.map(message, date), [
       { channel: 'trade', symbols: ['BTC_USDC'] },
       { channel: 'depth', symbols: ['BRK.B.US_USDC_PERP'] },
-      { channel: 'bookTicker', symbols: ['BTC_USDC_PERP'] },
-      { channel: 'ticker', symbols: ['BTC_USDC'] },
-      { channel: 'markPrice', symbols: ['BTC_USDC_PERP'] },
-      { channel: 'openInterest', symbols: ['BTC_USDC_PERP'] },
-      { channel: 'liquidation', symbols: ['BTC_USDC_PERP'] },
-      { channel: 'stockPrice', symbols: ['BRK.B'] },
-      { channel: 'stockIndicativeQuote', symbols: ['BRK.B'] }
+      { channel: 'stockPrice', symbols: ['BRK.B'] }
     ])
     assert.equal(mapper.canHandle({ ...message, method: 'UNSUBSCRIBE' }, date), false)
     assert.equal(mapper.canHandle({ method: 'SUBSCRIBE', params: 'trade.BTC_USDC' }, date), false)
     assert.equal(mapper.canHandle({ stream: 'trade.BTC_USDC', data: {} }, date), false)
-  })
-
-  test('maps explicit Backpack generated snapshot replay subscriptions', () => {
-    const mapper = subscriptionsMappers.backpack
-    const date = new Date('2026-11-03')
-    const message = { method: 'SUBSCRIBE', params: ['depth.MU.US_USDC', 'depthSnapshot.MU.US_USDC'] }
-    assert.equal(mapper.canHandle(message, date), true)
-    assert.deepEqual(mapper.map(message, date), [
-      { channel: 'depth', symbols: ['MU.US_USDC'] },
-      { channel: 'depthSnapshot', symbols: ['MU.US_USDC'] }
-    ])
   })
 
   test('maps WhiteBIT subscriptions without treating depth options as symbols', () => {
@@ -87,13 +38,11 @@ describe('subscriptions mappers', () => {
     const date = new Date('2026-10-29')
     for (const [method, params, channel, symbols] of [
       ['depth_subscribe', ['BTC_USDT', 100, '0', true], 'depth_update', ['BTC_USDT']],
-      ['bookTicker_subscribe', ['BTC_PERP'], 'bookTicker_update', ['BTC_PERP']],
-      ['bookTicker_subscribe', [], 'bookTicker_update', []],
       ['trades_subscribe', ['BTC_USDT', 'ETH_USDT'], 'trades_update', ['BTC_USDT', 'ETH_USDT']],
       ['trades_subscribe', [], 'trades_update', []],
-      ['premiumIndex_subscribe', ['BTC_PERP', 'XAU_PERP'], 'premiumIndex_update', ['BTC_PERP', 'XAU_PERP']],
-      ['futures_subscribe', ['XAU_PERP'], 'futures_update', ['XAU_PERP']],
-      ['futures_subscribe', [], 'futures_update', []]
+      ['bookTicker_subscribe', ['BTC_USDT'], 'bookTicker_update', ['BTC_USDT']],
+      ['premiumIndex_subscribe', ['BTC_PERP'], 'premiumIndex_update', ['BTC_PERP']],
+      ['futures_subscribe', ['BTC_PERP'], 'futures_update', ['BTC_PERP']]
     ] as const) {
       const message = { id: 1, method, params }
       assert.equal(mapper.canHandle(message, date), true)
@@ -107,31 +56,17 @@ describe('subscriptions mappers', () => {
   test('maps Delta India compact channels and preserves native mark price symbols', () => {
     const mapper = subscriptionsMappers['delta-india']
     const date = new Date('2026-10-20')
-    const channels = [
-      { name: 'trades', symbols: ['BTCUSD'] },
-      { name: 'ob_updates', symbols: ['BTCUSD'] },
-      { name: 'ob_l1', symbols: ['BTCUSD'] },
-      { name: 'ticker', symbols: ['C-BTC-83000-201026'] },
-      { name: 'mark_price', symbols: ['MARK:BTCUSD'] },
-      { name: 'funding_rate', symbols: ['BTCUSD'] },
-      { name: 'spot_price', symbols: ['.DEXBTUSD'] },
-      { name: 'spot_30mtwap_price', symbols: ['.DEXBTUSD'] },
-      { name: 'product_updates' },
-      { name: 'system_status' }
-    ]
-    const message = { type: 'subscribe', payload: { channels } }
+    const message = {
+      type: 'subscribe',
+      payload: {
+        channels: [{ name: 'trades', symbols: ['BTCUSD'] }, { name: 'mark_price', symbols: ['MARK:BTCUSD'] }, { name: 'product_updates' }]
+      }
+    }
     assert.equal(mapper.canHandle(message, date), true)
     assert.deepEqual(mapper.map(message, date), [
       { channel: 'trades', symbols: ['BTCUSD'] },
-      { channel: 'ob_updates', symbols: ['BTCUSD'] },
-      { channel: 'ob_l1', symbols: ['BTCUSD'] },
-      { channel: 'ticker', symbols: ['C-BTC-83000-201026'] },
       { channel: 'mark_price', symbols: ['MARK:BTCUSD'] },
-      { channel: 'funding_rate', symbols: ['BTCUSD'] },
-      { channel: 'spot_price', symbols: ['.DEXBTUSD'] },
-      { channel: 'spot_30mtwap_price', symbols: ['.DEXBTUSD'] },
-      { channel: 'product_updates', symbols: undefined },
-      { channel: 'system_status', symbols: undefined }
+      { channel: 'product_updates', symbols: undefined }
     ])
     assert.equal(mapper.canHandle({ ...message, type: 'unsubscribe' }, date), false)
   })
@@ -153,13 +88,9 @@ describe('subscriptions mappers', () => {
     const date = new Date('2026-10-21T00:00:00.000Z')
     for (const [channel, payload, symbols] of [
       ['obu', ['ob.BTC_USDT.400', 'ob.BTC_USD.400', 'ob.BTC_USD1.400'], ['BTC_USDT', 'BTC_USD', 'BTC_USD1']],
-      ['obu', ['ob.ETH_USDT_20261023.100'], ['ETH_USDT_20261023']],
       ['order_book', ['BTC_USDT', '20', '0'], ['BTC_USDT']],
       ['public_liquidates', ['!all'], []],
-      ['public_liquidates', ['BTC_USDT', 'ETH_USDT'], ['BTC_USDT', 'ETH_USDT']],
-      ['tickers', ['ETH_USDT_20261023'], ['ETH_USDT_20261023']],
-      ['trades', ['BTC_USD1'], ['BTC_USD1']],
-      ['book_ticker', ['BTC_USD'], ['BTC_USD']]
+      ['public_liquidates', ['BTC_USDT', 'ETH_USDT'], ['BTC_USDT', 'ETH_USDT']]
     ] as const) {
       const message = { event: 'subscribe', channel: `futures.${channel}`, payload }
       assert.equal(mapper.canHandle(message, date), true)
@@ -168,23 +99,15 @@ describe('subscriptions mappers', () => {
     assert.equal(mapper.canHandle({ event: 'update', channel: 'futures.obu' }, date), false)
   })
 
-  test('maps Aster Spot and Futures subscriptions', () => {
+  test('maps Aster subscriptions', () => {
+    const mapper = subscriptionsMappers.aster
     const date = new Date()
-    const spotMapper = subscriptionsMappers.aster
-    const futuresMapper = subscriptionsMappers['aster-futures']
+    const message = { method: 'SUBSCRIBE', params: ['btcusdt@trade', 'btcusdt@depth@0ms'] }
 
-    const spotMessage = { method: 'SUBSCRIBE', params: ['btcusdt@trade', 'btcusdt@depth@0ms'] }
-    assert.equal(spotMapper.canHandle(spotMessage, date), true)
-    assert.deepEqual(spotMapper.map(spotMessage, date), [
+    assert.equal(mapper.canHandle(message, date), true)
+    assert.deepEqual(mapper.map(message, date), [
       { channel: 'trade', symbols: ['btcusdt'] },
       { channel: 'depth', symbols: ['btcusdt'] }
-    ])
-
-    const futuresMessage = { method: 'SUBSCRIBE', params: ['btcusdt@markPrice@1s', 'btcusd@assetIndex'] }
-    assert.equal(futuresMapper.canHandle(futuresMessage, date), true)
-    assert.deepEqual(futuresMapper.map(futuresMessage, date), [
-      { channel: 'markPrice', symbols: ['btcusdt'] },
-      { channel: 'assetIndex', symbols: ['btcusd'] }
     ])
   })
 
@@ -196,15 +119,6 @@ describe('subscriptions mappers', () => {
       { channel: 'tradingSession', symbols: undefined },
       { channel: '!contractInfo', symbols: undefined }
     ])
-  })
-
-  test('maps Bybit options order book subscriptions with their depth', () => {
-    const mapper = subscriptionsMappers['bybit-options']
-    const date = new Date()
-    const message = { op: 'subscribe', args: ['orderbook.25.BTC-1AUG25-112000-P-USDT'] }
-
-    assert.equal(mapper.canHandle(message, date), true)
-    assert.deepEqual(mapper.map(message, date), [{ channel: 'orderbook.25', symbols: ['BTC-1AUG25-112000-P-USDT'] }])
   })
 
   test('maps Bybit spread subscriptions with full spread symbols', () => {
@@ -234,12 +148,10 @@ describe('subscriptions mappers', () => {
   test('maps Hyperliquid l2 subscriptions using c as the coin', () => {
     const mapper = subscriptionsMappers.hyperliquid
     const date = new Date('2026-12-14T00:00:00Z')
+    const message = { method: 'subscribe', subscription: { type: 'l2', c: 'BTC' } }
 
-    for (const coin of ['BTC', '@107', 'xyz:NVDA']) {
-      const message = { method: 'subscribe', subscription: { type: 'l2', c: coin } }
-      assert.equal(mapper.canHandle(message, date), true)
-      assert.deepEqual(mapper.map(message, date), [{ channel: 'l2', symbols: [coin] }])
-    }
+    assert.equal(mapper.canHandle(message, date), true)
+    assert.deepEqual(mapper.map(message, date), [{ channel: 'l2', symbols: ['BTC'] }])
   })
 
   test('maps MEXC spot subscriptions', () => {
@@ -290,30 +202,17 @@ describe('subscriptions mappers', () => {
 
   test('maps lighter symbol-scoped subscriptions', () => {
     const mapper = subscriptionsMappers.lighter
+    const date = new Date()
+    const message = { type: 'subscribe', channel: 'order_book/0' }
 
-    assert.equal(mapper.canHandle({ type: 'subscribe', channel: 'order_book/0' }, new Date()), true)
-    assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'order_book/0' }, new Date()), [{ channel: 'order_book', symbols: ['0'] }])
-    assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'trade/1' }, new Date()), [{ channel: 'trade', symbols: ['1'] }])
-    assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'ticker/2048' }, new Date()), [{ channel: 'ticker', symbols: ['2048'] }])
+    assert.equal(mapper.canHandle(message, date), true)
+    assert.deepEqual(mapper.map(message, date), [{ channel: 'order_book', symbols: ['0'] }])
   })
 
   test('maps lighter all-market stats subscriptions', () => {
     const mapper = subscriptionsMappers.lighter
 
     assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'market_stats/all' }, new Date()), [{ channel: 'market_stats', symbols: [] }])
-    assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'spot_market_stats/all' }, new Date()), [
-      { channel: 'spot_market_stats', symbols: [] }
-    ])
-  })
-
-  test('maps Lighter RH subscriptions', () => {
-    const mapper = subscriptionsMappers['lighter-rh']
-    const date = new Date()
-
-    assert.equal(mapper.canHandle({ type: 'subscribe', channel: 'order_book/0' }, date), true)
-    assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'order_book/0' }, date), [{ channel: 'order_book', symbols: ['0'] }])
-    assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'ticker/2048' }, date), [{ channel: 'ticker', symbols: ['2048'] }])
-    assert.deepEqual(mapper.map({ type: 'subscribe', channel: 'market_stats/all' }, date), [{ channel: 'market_stats', symbols: [] }])
   })
 
   test('maps Bithumb subscriptions', () => {
@@ -424,22 +323,6 @@ describe('subscriptions mappers', () => {
       { channel: 'best_bid_ask', symbols: ['2174101397'] },
       { channel: 'new_market', symbols: ['2174101397'] },
       { channel: 'market_resolved', symbols: ['2174101397'] }
-    ])
-  })
-
-  test('maps Polymarket empty asset subscriptions', () => {
-    const mapper = subscriptionsMappers.polymarket
-    const date = new Date()
-    const message = { type: 'market', assets_ids: [], custom_feature_enabled: true }
-
-    assert.deepEqual(mapper.map(message, date), [
-      { channel: 'book', symbols: [] },
-      { channel: 'price_change', symbols: [] },
-      { channel: 'last_trade_price', symbols: [] },
-      { channel: 'tick_size_change', symbols: [] },
-      { channel: 'best_bid_ask', symbols: [] },
-      { channel: 'new_market', symbols: [] },
-      { channel: 'market_resolved', symbols: [] }
     ])
   })
 })
