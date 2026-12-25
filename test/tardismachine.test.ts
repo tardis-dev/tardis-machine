@@ -1,10 +1,14 @@
 import { once } from 'node:events'
 import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { EXCHANGES, type FilterForExchange, getExchangeDetails } from 'tardis-dev'
 import { WebSocketServer } from 'ws'
 import type { TardisMachine as TardisMachineType } from '../dist/index.js'
 import { assert, snapshot } from './assertions.ts'
+
+const testCacheDir = path.join(os.homedir(), '.cache', 'tardis-machine-test')
 
 let port: number
 let httpReplayDataFeedsUrl: string
@@ -79,7 +83,7 @@ describe('tardis-machine', { concurrency: true }, () => {
     wsReplayUrl = `ws://localhost:${port + 1}/ws-replay`
 
     const { TardisMachine } = await import('../dist/index.js')
-    tardisMachine = new TardisMachine({ cacheDir: './.cache' })
+    tardisMachine = new TardisMachine({ cacheDir: testCacheDir })
     await tardisMachine.start(port) // start server
   })
 
@@ -111,7 +115,7 @@ describe('tardis-machine', { concurrency: true }, () => {
 
     try {
       const { TardisMachine } = await import('../dist/index.js')
-      const machine = new TardisMachine({ cacheDir: './.cache' })
+      const machine = new TardisMachine({ cacheDir: testCacheDir })
 
       await assert.rejects(machine.start(httpPort), (error: any) => error.code === 'EADDRINUSE')
       await assert.rejects(fetch(`http://localhost:${httpPort}/health-check`))
