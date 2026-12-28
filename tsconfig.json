@@ -13,13 +13,14 @@
     "pretty": true,
     "strict": true,
     "outDir": "dist",
+    "incremental": true,
+    "tsBuildInfoFile": "./dist/tsconfig.tsbuildinfo",
     "noFallthroughCasesInSwitch": true,
     "noImplicitReturns": true,
     "noUnusedParameters": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "lib": ["ESNext", "DOM"],
-    "types": ["node"],
-    "skipLibCheck": true
+    "types": ["node"]
   }
 }

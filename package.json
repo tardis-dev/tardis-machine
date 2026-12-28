@@ -44,6 +44,7 @@
   "files": [
     "src",
     "dist",
+    "!dist/*.tsbuildinfo",
     "bin",
     "benchmark.js"
   ],
