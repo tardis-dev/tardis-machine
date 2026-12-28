@@ -659,17 +659,17 @@ const bitnomialMapper: SubscriptionMapper = {
 
 const wooxMapper: SubscriptionMapper = {
   canHandle: (message: any) => {
-    return message.event === 'subscribe' || message.cmd === 'SUBSCRIBE'
+    return message.event === 'subscribe' || message.cmd?.toUpperCase() === 'SUBSCRIBE'
   },
 
   map: (message: any) => {
-    const topics = message.topic !== undefined ? [message.topic] : message.data
+    const topics: string[] = message.topic !== undefined ? [message.topic] : (message.params ?? message.data)
 
-    return topics.map((topic: string) => {
+    return topics.map((topic) => {
       const { channel, symbol } = parseWooxTopic(topic)
       return {
         channel,
-        symbols: symbol
+        symbols: symbol ? [symbol] : []
       }
     })
   }

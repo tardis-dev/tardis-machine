@@ -28,7 +28,7 @@ export class TardisMachine {
     ])
 
     this._httpServer = http.createServer((req, res) => {
-      const pathname = new URL(req.url ?? '/', 'http://localhost').pathname.replace(/\/$/, '') || '/'
+      const pathname = URL.parse(req.url ?? '/', 'http://localhost')?.pathname.replace(/\/$/, '') || '/'
       const route = req.method === 'GET' ? routes.get(pathname) : undefined
 
       if (route === undefined) {

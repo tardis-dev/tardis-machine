@@ -186,7 +186,17 @@ describe('subscriptions mappers', () => {
 
     const v2Message = { event: 'subscribe', topic: 'PERP_BTC_USDT@orderbookupdate' }
     assert.equal(mapper.canHandle(v2Message, date), true)
-    assert.deepEqual(mapper.map(v2Message, date), [{ channel: 'orderbookupdate', symbols: 'PERP_BTC_USDT' }])
+    assert.deepEqual(mapper.map(v2Message, date), [{ channel: 'orderbookupdate', symbols: ['PERP_BTC_USDT'] }])
+
+    const v3RequestMessage = {
+      cmd: 'subscribe',
+      params: ['trade@PERP_BTC_USDT', 'orderbookupdate@PERP_BTC_USDT@50']
+    }
+    assert.equal(mapper.canHandle(v3RequestMessage, date), true)
+    assert.deepEqual(mapper.map(v3RequestMessage, date), [
+      { channel: 'trade', symbols: ['PERP_BTC_USDT'] },
+      { channel: 'orderbookupdate', symbols: ['PERP_BTC_USDT'] }
+    ])
 
     const v3Message = {
       cmd: 'SUBSCRIBE',
@@ -195,8 +205,8 @@ describe('subscriptions mappers', () => {
     }
     assert.equal(mapper.canHandle(v3Message, date), true)
     assert.deepEqual(mapper.map(v3Message, date), [
-      { channel: 'trade', symbols: 'PERP_BTC_USDT' },
-      { channel: 'orderbookupdate', symbols: 'PERP_BTC_USDT' }
+      { channel: 'trade', symbols: ['PERP_BTC_USDT'] },
+      { channel: 'orderbookupdate', symbols: ['PERP_BTC_USDT'] }
     ])
   })
 

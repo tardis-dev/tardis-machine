@@ -1,10 +1,14 @@
 import { once } from 'node:events'
 import net from 'node:net'
 import { after, before, describe, test } from 'node:test'
-import { EXCHANGES, type FilterForExchange, getExchangeDetails } from 'tardis-dev'
+import { mkdtempSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { EXCHANGES, type FilterForExchange, getExchangeDetails, init } from 'tardis-dev'
 import { WebSocketServer } from 'ws'
 import type { TardisMachine as TardisMachineType } from '../dist/index.js'
 import { assert, snapshot } from './assertions.ts'
+import { startRecordedApi } from './recordedapi.ts'
 
 let port: number
 let httpReplayDataFeedsUrl: string
@@ -69,10 +73,20 @@ async function* responseLines(response: Response) {
 
 describe('tardis-machine', { concurrency: true }, () => {
   let tardisMachine: TardisMachineType
+  let api: Awaited<ReturnType<typeof startRecordedApi>>
+  const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-machine-test-'))
+
+  async function createMachine() {
+    const { TardisMachine } = await import('../dist/index.js')
+    const machine = new TardisMachine({ cacheDir })
+    // The constructor points tardis-dev at the real API.
+    init({ endpoint: api.endpoint, cacheDir })
+    return machine
+  }
 
   before(async () => {
-    const { TardisMachine } = await import('../dist/index.js')
-    tardisMachine = new TardisMachine({ cacheDir: './.cache' })
+    api = await startRecordedApi()
+    tardisMachine = await createMachine()
 
     for (let attempt = 0; attempt < 20; attempt++) {
       const { httpPort, httpServer, wsServer } = await reservePortPair()
@@ -94,6 +108,8 @@ describe('tardis-machine', { concurrency: true }, () => {
 
   after(async () => {
     await tardisMachine.stop()
+    api.close()
+    rmSync(cacheDir, { recursive: true, force: true })
   })
 
   test('routes health checks with or without a trailing slash', async () => {
@@ -119,8 +135,7 @@ describe('tardis-machine', { concurrency: true }, () => {
 
     try {
       await closeServer(httpServer)
-      const { TardisMachine } = await import('../dist/index.js')
-      const machine = new TardisMachine({ cacheDir: './.cache' })
+      const machine = await createMachine()
 
       await assert.rejects(machine.start(httpPort), (error: any) => error.code === 'EADDRINUSE')
       await assert.rejects(fetch(`http://localhost:${httpPort}/health-check`))

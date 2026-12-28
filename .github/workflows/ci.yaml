@@ -12,35 +12,6 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    name: Checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Use Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Verify Registry Signatures
-        run: npm audit signatures
-
-      - name: Audit Dependencies
-        run: npm audit --package-lock-only --audit-level=high
-
-      - name: Check Code Format
-        run: npm run check-format
-
   ci:
     name: CI
     runs-on: ${{ matrix.os }}
@@ -61,10 +32,26 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node-version }}
-          cache: npm
 
       - name: Install Dependencies
         run: npm ci --ignore-scripts
+
+      - name: Verify Registry Signatures
+        run: npm audit signatures
+
+      - name: Audit Dependencies
+        run: npm audit --package-lock-only --audit-level=high
+
+      - name: Check Code Format
+        if: strategy.job-index == 0
+        run: npm run check-format
+
+      - name: Cache Recorded API Responses
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tardis-api-test
+          key: test-api-responses-${{ hashFiles('test/tardismachine.test.ts') }}
+          restore-keys: test-api-responses-
 
       - name: Run Tests
         run: npm run test
