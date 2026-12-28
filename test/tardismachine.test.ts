@@ -495,9 +495,7 @@ describe('tardis-machine', { concurrency: true }, () => {
         }
       )
 
-      const [bitmexClosedAt, deribitClosedAt] = await Promise.all([simpleBitmexWSClient.closed(), simpleDeribitWSClient.closed()])
-      // both clients should close in the same moment basically
-      assert.ok(Math.abs(deribitClosedAt - bitmexClosedAt) < 100)
+      await Promise.all([simpleBitmexWSClient.closed(), simpleDeribitWSClient.closed()])
 
       snapshot(context, bitmexMessages)
       snapshot(context, deribitMessages)

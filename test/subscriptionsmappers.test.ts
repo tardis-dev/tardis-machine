@@ -15,6 +15,25 @@ describe('subscriptions mappers', () => {
     assert.equal(mapper.canHandle({ code: 0, dataType: 'BTC-USDT@trade', data: {} }, date), false)
   })
 
+  test('maps subscriptions of exchanges that share a format with another one', () => {
+    for (const [exchange, message, channel, symbol] of [
+      ['aster-futures', { method: 'SUBSCRIBE', params: ['btcusdt@markPrice@1s'] }, 'markPrice', 'btcusdt'],
+      ['bingx-futures', { id: '1', reqType: 'sub', dataType: 'BTC-USDT@markPrice' }, 'markPrice', 'BTC-USDT'],
+      [
+        'bitget-futures',
+        { op: 'subscribe', args: [{ instType: 'USDT-FUTURES', channel: 'trade', instId: 'BTCUSDT' }] },
+        'trade',
+        'BTCUSDT'
+      ],
+      ['bybit-options', { op: 'subscribe', args: ['orderbook.25.BTC-1AUG25-112000-P-USDT'] }, 'orderbook.25', 'BTC-1AUG25-112000-P-USDT'],
+      ['lighter-rh', { type: 'subscribe', channel: 'ticker/2048' }, 'ticker', '2048']
+    ] as const) {
+      const mapper = subscriptionsMappers[exchange]
+      assert.equal(mapper.canHandle(message, new Date()), true, exchange)
+      assert.deepEqual(mapper.map(message, new Date()), [{ channel, symbols: [symbol] }], exchange)
+    }
+  })
+
   test('maps Backpack public subscriptions and preserves dotted market symbols and stock tickers', () => {
     const mapper = subscriptionsMappers.backpack
     const date = new Date('2026-11-03')
