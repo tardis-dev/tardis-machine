@@ -77,10 +77,14 @@
   "license": "MPL-2.0",
   "dependencies": {
     "debug": "^4.4.3",
-    "tardis-dev": "^20.1.1",
+    "tardis-dev": "^21.0.0",
     "ws": "^8.23.1"
   },
-  "bundleDependencies": true,
+  "bundleDependencies": [
+    "debug",
+    "tardis-dev",
+    "ws"
+  ],
   "devDependencies": {
     "@types/debug": "^4.1.12",
     "@types/node": "^26.2.0",
