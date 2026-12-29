@@ -20,4 +20,4 @@ Tardis Machine consumes exchange support from `tardis-dev`. Its native `/ws-repl
 
 Update to the released `tardis-dev` version before Machine must replay the new stored format. Change `subscriptionsMappers` only when the native subscription contract changes.
 
-Machine always replays from `api.tardis.dev`, so the workspace local end-to-end workflow does not cover it. Until the API metadata is deployed, report Machine replay as not verified.
+The workspace local end-to-end workflow does not cover Tardis Machine.

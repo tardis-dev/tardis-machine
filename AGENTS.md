@@ -35,4 +35,4 @@ The default suite uses five-minute raw and one-minute normalized historical repl
 ## Publishing
 
 Published via GitHub Actions (`publish.yaml`). Do not publish manually unless explicitly requested.
-If npm publishing succeeds but the Docker build fails, run `publish_docker.yaml` for that version. It also moves the `latest` tag, so do not run it for an old version.
+If npm publishing succeeds but the Docker build fails, verify the version is public and run `publish_docker.yaml` for that existing version.
