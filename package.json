@@ -80,11 +80,7 @@
     "tardis-dev": "^21.0.0",
     "ws": "^8.23.1"
   },
-  "bundleDependencies": [
-    "debug",
-    "tardis-dev",
-    "ws"
-  ],
+  "bundleDependencies": true,
   "devDependencies": {
     "@types/debug": "^4.1.12",
     "@types/node": "^26.2.0",
