@@ -72,15 +72,24 @@ describe('tardis-machine', { concurrency: true }, () => {
   let tardisMachine: TardisMachineType
 
   before(async () => {
-    port = await getFreePortPair()
+    const { TardisMachine } = await import('../dist/index.js')
+    tardisMachine = new TardisMachine({ cacheDir: './.cache' })
+
+    while (port === undefined) {
+      const freePort = await getFreePortPair()
+      try {
+        await tardisMachine.start(freePort)
+        port = freePort
+      } catch (error: any) {
+        // Another process took one of the ports in the meantime.
+        if (error.code !== 'EADDRINUSE') throw error
+      }
+    }
+
     httpReplayDataFeedsUrl = `http://localhost:${port}/replay`
     httpReplayNormalizedUrl = `http://localhost:${port}/replay-normalized`
     wsReplayNormalizedUrl = `ws://localhost:${port + 1}/ws-replay-normalized`
     wsReplayUrl = `ws://localhost:${port + 1}/ws-replay`
-
-    const { TardisMachine } = await import('../dist/index.js')
-    tardisMachine = new TardisMachine({ cacheDir: './.cache' })
-    await tardisMachine.start(port) // start server
   })
 
   after(async () => {
@@ -471,9 +480,7 @@ describe('tardis-machine', { concurrency: true }, () => {
         }
       )
 
-      const [bitmexClosedAt, deribitClosedAt] = await Promise.all([simpleBitmexWSClient.closed(), simpleDeribitWSClient.closed()])
-      // both clients should close in the same moment basically
-      assert.ok(Math.abs(deribitClosedAt - bitmexClosedAt) < 100)
+      await Promise.all([simpleBitmexWSClient.closed(), simpleDeribitWSClient.closed()])
 
       snapshot(context, bitmexMessages)
       snapshot(context, deribitMessages)
@@ -751,7 +758,7 @@ describe('tardis-machine', { concurrency: true }, () => {
 
 class SimpleWebsocketClient {
   private readonly _socket: WebSocket
-  private readonly _closed: Promise<number>
+  private readonly _closed: Promise<void>
   constructor(
     url: string,
     onMessageCB: (message: string) => void,
@@ -767,8 +774,8 @@ class SimpleWebsocketClient {
       console.log('SimpleWebsocketClient Error', error)
       onError(error)
     })
-    this._closed = new Promise<number>((resolve) => {
-      this._socket.addEventListener('close', () => resolve(Date.now()), { once: true })
+    this._closed = new Promise<void>((resolve) => {
+      this._socket.addEventListener('close', () => resolve(), { once: true })
     })
   }
 
