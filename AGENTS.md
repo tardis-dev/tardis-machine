@@ -21,7 +21,6 @@ The default suite uses five-minute raw and one-minute normalized historical repl
 - Preserve backpressure handling in WebSocket paths
 - Maintain mapper correctness in `src/ws/subscriptionsmappers.ts`
 - Avoid heavy synchronous logic on request paths
-- Run the repo formatter/check-format before handoff and before staging, committing, or opening a PR. Do not run Prettier after every edit by default.
 
 ## Validation
 
@@ -36,8 +35,4 @@ The default suite uses five-minute raw and one-minute normalized historical repl
 ## Publishing
 
 Published via GitHub Actions (`publish.yaml`). Do not publish manually unless explicitly requested.
-If npm publishing succeeds but the Docker build fails, verify the version is public and run `publish_docker.yaml` for that existing version.
-
-## Keeping Docs Current
-
-When you change code, check if any docs in this repo become stale as a result — if so, update them. When following a workflow doc, if the steps don't match reality, fix the doc so the next run is better.
+If npm publishing succeeds but the Docker build fails, verify the version is public and run `publish_docker.yaml` for it. The workflow also moves `latest`, so do not run it for an older version.
