@@ -1,34 +1,12 @@
-import net from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { describe, test } from 'node:test'
 import WebSocket from 'ws'
 import { MachineWebSocketServer, type MachineWebSocket } from '../dist/ws/server.js'
 import { assert } from './assertions.ts'
 
-async function getFreePort() {
-  const server = net.createServer()
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, () => {
-      server.removeListener('error', reject)
-      resolve()
-    })
-  })
-  const { port } = server.address() as net.AddressInfo
-  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
-  return port
-}
-
 async function listenOnFreePort(server: MachineWebSocketServer) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const port = await getFreePort()
-    try {
-      await server.listen(port)
-      return port
-    } catch (error: any) {
-      if (error?.code !== 'EADDRINUSE') throw error
-    }
-  }
-  throw new Error('Could not bind MachineWebSocketServer to a free port')
+  await server.listen(0)
+  return (server['httpServer'].address() as AddressInfo).port
 }
 
 function waitForStart(ws: MachineWebSocket) {

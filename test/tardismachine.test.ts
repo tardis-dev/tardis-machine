@@ -1,14 +1,10 @@
 import { once } from 'node:events'
 import net from 'node:net'
 import { after, before, describe, test } from 'node:test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { EXCHANGES, type FilterForExchange, getExchangeDetails, init } from 'tardis-dev'
+import { EXCHANGES, type FilterForExchange, getExchangeDetails } from 'tardis-dev'
 import { WebSocketServer } from 'ws'
 import type { TardisMachine as TardisMachineType } from '../dist/index.js'
 import { assert, snapshot } from './assertions.ts'
-import { startRecordedApi } from './recordedapi.ts'
 
 let port: number
 let httpReplayDataFeedsUrl: string
@@ -32,13 +28,14 @@ async function listenOnPort(targetPort: number) {
   return server
 }
 
-async function reservePortPair() {
+async function getFreePortPair() {
   for (let attempt = 0; attempt < 20; attempt++) {
     const httpServer = await listenOnPort(0)
-    const httpPort = (httpServer.address() as net.AddressInfo).port
+    const candidate = (httpServer.address() as net.AddressInfo).port
     try {
-      const wsServer = await listenOnPort(httpPort + 1)
-      return { httpPort, httpServer, wsServer }
+      const wsServer = await listenOnPort(candidate + 1)
+      await Promise.all([closeServer(httpServer), closeServer(wsServer)])
+      return candidate
     } catch {
       await closeServer(httpServer)
     }
@@ -73,30 +70,19 @@ async function* responseLines(response: Response) {
 
 describe('tardis-machine', { concurrency: true }, () => {
   let tardisMachine: TardisMachineType
-  let api: Awaited<ReturnType<typeof startRecordedApi>>
-  const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-machine-test-'))
-
-  async function createMachine() {
-    const { TardisMachine } = await import('../dist/index.js')
-    const machine = new TardisMachine({ cacheDir })
-    // The constructor points tardis-dev at the real API.
-    init({ endpoint: api.endpoint, cacheDir })
-    return machine
-  }
 
   before(async () => {
-    api = await startRecordedApi()
-    tardisMachine = await createMachine()
+    const { TardisMachine } = await import('../dist/index.js')
+    tardisMachine = new TardisMachine({ cacheDir: './.cache' })
 
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const { httpPort, httpServer, wsServer } = await reservePortPair()
-      await Promise.all([closeServer(httpServer), closeServer(wsServer)])
+    while (port === undefined) {
+      const freePort = await getFreePortPair()
       try {
-        await tardisMachine.start(httpPort) // start server
-        port = httpPort
-        break
+        await tardisMachine.start(freePort)
+        port = freePort
       } catch (error: any) {
-        if (error?.code !== 'EADDRINUSE' || attempt === 19) throw error
+        // Another process took one of the ports in the meantime.
+        if (error.code !== 'EADDRINUSE') throw error
       }
     }
 
@@ -108,8 +94,6 @@ describe('tardis-machine', { concurrency: true }, () => {
 
   after(async () => {
     await tardisMachine.stop()
-    api.close()
-    rmSync(cacheDir, { recursive: true, force: true })
   })
 
   test('routes health checks with or without a trailing slash', async () => {
@@ -131,11 +115,12 @@ describe('tardis-machine', { concurrency: true }, () => {
   })
 
   test('releases the HTTP port when the WebSocket port is unavailable', async () => {
-    const { httpPort, httpServer, wsServer: blocker } = await reservePortPair()
+    const httpPort = await getFreePortPair()
+    const blocker = await listenOnPort(httpPort + 1)
 
     try {
-      await closeServer(httpServer)
-      const machine = await createMachine()
+      const { TardisMachine } = await import('../dist/index.js')
+      const machine = new TardisMachine({ cacheDir: './.cache' })
 
       await assert.rejects(machine.start(httpPort), (error: any) => error.code === 'EADDRINUSE')
       await assert.rejects(fetch(`http://localhost:${httpPort}/health-check`))
@@ -550,14 +535,17 @@ describe('tardis-machine', { concurrency: true }, () => {
   })
 
   describe('WS /ws-stream-normalized', () => {
-    test('closes with 1011 on unsupported streaming exchange without destabilizing the server', { timeout: 5000 }, async () => {
-      const options = { exchange: 'unsupported-exchange', symbols: ['BTCUSD'], dataTypes: ['trade'] }
-      const client = new WebSocket(`ws://localhost:${port + 1}/ws-stream-normalized?options=${serializeOptions(options)}`)
-      const [closeEvent] = await once(client, 'close', { signal: AbortSignal.timeout(3000) })
+    test('rejects retired BitMEX streaming without destabilizing the server', { timeout: 5000 }, async () => {
+      const options = { exchange: 'bitmex', symbols: ['XBTUSD'], dataTypes: ['trade'] }
+      const closed = await waitForWebSocketClose(`ws://localhost:${port + 1}/ws-stream-normalized?options=${serializeOptions(options)}`)
 
-      assert.equal(closeEvent.code, 1011)
-      const health = await fetch(`http://localhost:${port}/health-check`)
-      assert.equal(health.status, 200)
+      assert.equal(closed.code, 1011)
+      assert.match(closed.reason, /Real-time streaming is not supported for exchange bitmex/)
+
+      const healthCheckResponse = await fetch(`http://localhost:${port}/health-check`)
+      const health = (await healthCheckResponse.json()) as { status: string }
+      assert.equal(healthCheckResponse.status, 200)
+      assert.equal(health.status, 'Healthy')
     })
 
     test('closes the exchange connection when the client leaves a silent stream', { timeout: 5000 }, async () => {
@@ -770,7 +758,7 @@ describe('tardis-machine', { concurrency: true }, () => {
 
 class SimpleWebsocketClient {
   private readonly _socket: WebSocket
-  private readonly _closed: Promise<number>
+  private readonly _closed: Promise<void>
   constructor(
     url: string,
     onMessageCB: (message: string) => void,
@@ -786,8 +774,8 @@ class SimpleWebsocketClient {
       console.log('SimpleWebsocketClient Error', error)
       onError(error)
     })
-    this._closed = new Promise<number>((resolve) => {
-      this._socket.addEventListener('close', () => resolve(Date.now()), { once: true })
+    this._closed = new Promise<void>((resolve) => {
+      this._socket.addEventListener('close', () => resolve(), { once: true })
     })
   }
 

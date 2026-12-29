@@ -13,7 +13,7 @@ npm run test:update-snapshots
 npm run check-format   # prettier check
 ```
 
-The default suite uses five-minute raw and one-minute normalized historical replays. API responses are kept in `~/.cache/tardis-api-test`, so only the first run needs network access. Keep complete raw WebSocket snapshots because they are regression coverage for the public replay protocol. Set `RUN_LIVE_TESTS=1` to include upstream authorization and broad real-time exchange diagnostics.
+The default suite uses five-minute raw and one-minute normalized historical replays. Keep complete raw WebSocket snapshots because they are regression coverage for the public replay protocol. Set `RUN_LIVE_TESTS=1` to include upstream authorization and broad real-time exchange diagnostics.
 
 ## Editing Rules
 
